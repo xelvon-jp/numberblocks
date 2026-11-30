@@ -213,7 +213,7 @@ const STAMPS = ["😊","😂","😍","👍","🙏","😴","😋","🤔","😲","
 const SUPABASE_URL = "https://bynbisgrozqacoimnyvs.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_JXRs0eBVWGHPC_a4QTy_iw_JbNbRADu";
 const SERVER_TABLE = "famchat_messages";
-const APP_VERSION = "v6.13";
+const APP_VERSION = "v6.14";
 const LS_CFG = "famchat_cfg";
 const MAX_KEEP = 300;
 
@@ -1005,6 +1005,7 @@ function buildSnow(layer) {
       a2: 6 + ((i * 3) % 7), w2: 0.7 + ((i * 0.09) % 0.3), ph2: (i * 4.1) % (Math.PI * 2),
       bob: 4 + ((i * 2) % 4), wb: 0.7 + ((i * 0.07) % 0.25),
       rotAmp: 26 + ((i * 9) % 30), wr: 0.22 + ((i * 0.04) % 0.14),
+      wf: 0.5 + ((i * 0.06) % 0.25), phf: (i * 1.7) % (Math.PI * 2),
       opacity: 0.75 + ((i * 0.06) % 0.22)
     };
     el.style.fontSize = L.size + "px";
@@ -1033,6 +1034,7 @@ function buildSnow(layer) {
       a2: 5 + ((i * 2) % 6), w2: 0.8 + ((i * 0.07) % 0.3), ph2: (i * 3.7) % (Math.PI * 2),
       bob: 3 + ((i * 2) % 3), wb: 0.9 + ((i * 0.05) % 0.3),
       rotAmp: 0, wr: 0,
+      wf: 0.9 + ((i * 0.05) % 0.4), phf: (i * 2.3) % (Math.PI * 2),
       opacity: 0.5 + ((i * 0.11) % 0.45)
     };
     el.style.opacity = L.opacity;
@@ -1061,8 +1063,16 @@ function startLeaves() {
           const p = ((now / L.dur) + L.phase) % 1;
           const y = -30 + p * (H + 60) + Math.sin(ts * L.wb + L.ph2) * L.bob;
           const x = L.x0 * W + Math.sin(ts * L.w1 + L.ph1) * L.a1 + Math.sin(ts * L.w2 + L.ph2) * L.a2;
-          const r = L.kind === "crystal" ? Math.sin(ts * L.wr + L.ph1) * L.rotAmp : 0;
-          L.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) rotate(" + r.toFixed(1) + "deg)";
+          let tr = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px)";
+          if (L.kind === "crystal") {
+            const r = Math.sin(ts * L.wr + L.ph1) * L.rotAmp;
+            const flip = Math.cos(ts * L.wf + L.phf);
+            tr += " rotate(" + r.toFixed(1) + "deg) scaleX(" + flip.toFixed(3) + ")";
+          } else {
+            const sq = 0.65 + 0.35 * Math.cos(ts * L.wf + L.phf);
+            tr += " scaleY(" + sq.toFixed(3) + ")";
+          }
+          L.el.style.transform = tr;
         }
         const lt = (now - t0 + 33000) % 40000;
         if (lt < 7000) {
