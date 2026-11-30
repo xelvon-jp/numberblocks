@@ -40,6 +40,9 @@
   #msgs { flex:1; overflow-y:auto; padding:12px 10px; -webkit-overflow-scrolling:touch; position:relative; z-index:1; }
   #leafLayer { position:absolute; left:0; right:0; overflow:hidden; pointer-events:none; z-index:0; }
   #leafLayer .leaf { position:absolute; top:0; left:0; will-change:transform; }
+  #leafLayer .flake { position:absolute; top:0; left:0; will-change:transform; }
+  #leafLayer .dot { border-radius:50%; }
+  #santaSil { position:absolute; top:0; left:0; width:215px; pointer-events:none; will-change:transform; display:none; }
   #chat header, #inputBar { position:relative; z-index:1; }
   .day { text-align:center; margin:10px 0; }
   .day span { background:rgba(0,0,0,.18); color:#fff; font-size:11px; padding:3px 10px; border-radius:10px; }
@@ -177,6 +180,7 @@
     <label>背景アニメーション</label>
     <div style="font-size:12px; color:#888; line-height:1.5;">チャットの背景に季節のものが舞います。この端末だけの設定です。</div>
     <div class="row">
+      <button id="effectSnowBtn">🎄 クリスマス</button>
       <button id="effectMomijiBtn">🍁 紅葉</button>
       <button id="effectNoneBtn">なし</button>
     </div>
@@ -209,7 +213,7 @@ const STAMPS = ["😊","😂","😍","👍","🙏","😴","😋","🤔","😲","
 const SUPABASE_URL = "https://bynbisgrozqacoimnyvs.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_JXRs0eBVWGHPC_a4QTy_iw_JbNbRADu";
 const SERVER_TABLE = "famchat_messages";
-const APP_VERSION = "v6.12";
+const APP_VERSION = "v6.13";
 const LS_CFG = "famchat_cfg";
 const MAX_KEEP = 300;
 
@@ -913,11 +917,11 @@ function setupAppIcon() {
 setupAppIcon();
 
 /* ================= boot ================= */
-/* ---------- background effect: falling momiji leaves ---------- */
+/* ---------- background effect: momiji / christmas snow + santa ---------- */
 const LS_EFFECT = "famchat_effect_v1";
 let bgEffect = (() => {
-  try { const v = localStorage.getItem(LS_EFFECT); if (v === "momiji" || v === "none") return v; } catch (e) {}
-  return "momiji";
+  try { const v = localStorage.getItem(LS_EFFECT); if (v === "momiji" || v === "snow" || v === "none") return v; } catch (e) {}
+  return "snow";
 })();
 let leafRaf = null;
 function syncLeafLayer() {
@@ -958,11 +962,125 @@ function buildLeaves(layer) {
   }
   return leaves;
 }
+const DEER_PATHS = '<path d="M6,30 Q-2,24 -3,15 Q3,15 7,21 Z"/>'
+  + '<path d="M6,34 Q6,24 20,21 L56,18 Q72,18 77,26 Q79,33 70,37 Q46,43 22,41 Q8,40 6,34 Z"/>'
+  + '<path d="M62,20 Q70,7 80,3 L87,9 Q78,14 74,24 Q68,26 62,20 Z"/>'
+  + '<path d="M80,2 Q92,-3 99,3 Q101,8 95,12 L84,13 Q79,10 80,2 Z"/>'
+  + '<path d="M86,1 Q84,-9 75,-14 M81,-5 Q75,-6 71,-11 M84,-9 Q86,-14 91,-17 M90,0 Q90,-8 83,-13" stroke="#1d2733" stroke-width="2.6" stroke-linecap="round" fill="none"/>'
+  + '<path d="M68,38 Q80,44 92,42 M60,40 Q66,48 74,50 M16,40 Q6,46 -2,46 M24,42 Q18,50 10,54" stroke="#1d2733" stroke-width="5" stroke-linecap="round" fill="none"/>';
+const SANTA_SVG = '<svg viewBox="0 0 360 128" width="215" height="76" aria-hidden="true"><g fill="#1d2733">'
+  + '<path d="M92,64 L218,42 M222,40 L330,32" stroke="#1d2733" stroke-width="1.6" fill="none"/>'
+  + '<g transform="translate(0,26)">'
+  + '<path d="M4,88 Q58,98 104,86 Q118,82 117,70" fill="none" stroke="#1d2733" stroke-width="4.5" stroke-linecap="round"/>'
+  + '<path d="M30,84 L34,66 M84,82 L82,64" stroke="#1d2733" stroke-width="4" fill="none"/>'
+  + '<path d="M12,68 L16,48 Q17,44 24,44 L90,42 Q103,42 105,54 L104,62 Q103,70 92,72 L26,74 Q14,74 12,68 Z"/>'
+  + '<path d="M16,48 Q6,44 8,34 Q9,28 15,28" fill="none" stroke="#1d2733" stroke-width="4" stroke-linecap="round"/>'
+  + '<path d="M22,44 Q14,26 30,20 Q48,14 52,30 Q54,40 46,45 Q32,50 22,44 Z"/>'
+  + '<path d="M36,20 L40,12 L45,20 Z"/>'
+  + '<path d="M52,46 Q50,30 60,26 Q72,22 76,32 L78,46 Q66,50 52,46 Z"/>'
+  + '<circle cx="66" cy="18" r="8.5"/>'
+  + '<path d="M58,21 Q66,34 74,21 Q74,31 66,33 Q58,31 58,21 Z"/>'
+  + '<path d="M57,14 Q66,1 80,5 Q85,6 82,11 Q70,7 60,16 Z"/>'
+  + '<circle cx="82" cy="7" r="3"/>'
+  + '<path d="M74,34 L92,39" stroke="#1d2733" stroke-width="5" stroke-linecap="round" fill="none"/>'
+  + '</g>'
+  + '<g transform="translate(126,34)">' + DEER_PATHS + '</g>'
+  + '<g transform="translate(240,26) scale(1.02)">' + DEER_PATHS + '</g>'
+  + '</g></svg>';
+function buildSnow(layer) {
+  layer.innerHTML = "";
+  const flakes = [];
+  for (let i = 0; i < 6; i++) {
+    const el = document.createElement("span");
+    el.className = "flake";
+    el.textContent = "❄";
+    layer.appendChild(el);
+    const L = {
+      el, kind: "crystal",
+      x0: (i * 0.71 + 0.09) % 1,
+      size: 15 + ((i * 7) % 13),
+      dur: 14000 + ((i * 2900) % 8000),
+      phase: (i * 0.31) % 1,
+      a1: 20 + ((i * 6) % 17), w1: 0.3 + ((i * 0.05) % 0.16), ph1: (i * 2.39) % (Math.PI * 2),
+      a2: 6 + ((i * 3) % 7), w2: 0.7 + ((i * 0.09) % 0.3), ph2: (i * 4.1) % (Math.PI * 2),
+      bob: 4 + ((i * 2) % 4), wb: 0.7 + ((i * 0.07) % 0.25),
+      rotAmp: 26 + ((i * 9) % 30), wr: 0.22 + ((i * 0.04) % 0.14),
+      opacity: 0.75 + ((i * 0.06) % 0.22)
+    };
+    el.style.fontSize = L.size + "px";
+    el.style.opacity = L.opacity;
+    flakes.push(L);
+  }
+  for (let i = 0; i < 26; i++) {
+    const el = document.createElement("div");
+    el.className = "flake dot";
+    layer.appendChild(el);
+    const size = 4 + ((i * 5) % 6);
+    const gold = (i % 6 === 3);
+    el.style.width = size + "px";
+    el.style.height = size + "px";
+    el.style.background = gold
+      ? "radial-gradient(circle, rgba(255,222,130,.98) 0%, rgba(255,196,64,.75) 55%, rgba(255,196,64,0) 72%)"
+      : "radial-gradient(circle, rgba(255,255,255,.96) 0%, rgba(255,255,255,.6) 55%, rgba(255,255,255,0) 72%)";
+    if (gold) el.style.boxShadow = "0 0 6px 2px rgba(255,205,92,.45)";
+    const L = {
+      el, kind: "dot",
+      x0: (i * 0.618 + 0.03) % 1,
+      size,
+      dur: 9000 + ((i * 1730) % 8000),
+      phase: (i * 0.173) % 1,
+      a1: 12 + ((i * 4) % 15), w1: 0.26 + ((i * 0.03) % 0.14), ph1: (i * 1.93) % (Math.PI * 2),
+      a2: 5 + ((i * 2) % 6), w2: 0.8 + ((i * 0.07) % 0.3), ph2: (i * 3.7) % (Math.PI * 2),
+      bob: 3 + ((i * 2) % 3), wb: 0.9 + ((i * 0.05) % 0.3),
+      rotAmp: 0, wr: 0,
+      opacity: 0.5 + ((i * 0.11) % 0.45)
+    };
+    el.style.opacity = L.opacity;
+    flakes.push(L);
+  }
+  const santa = document.createElement("div");
+  santa.id = "santaSil";
+  santa.innerHTML = SANTA_SVG;
+  layer.appendChild(santa);
+  return { flakes, santa };
+}
 function startLeaves() {
   stopLeaves();
-  if (bgEffect !== "momiji") return;
+  if (bgEffect !== "momiji" && bgEffect !== "snow") return;
   const layer = $("#leafLayer"); if (!layer) return;
   syncLeafLayer();
+  if (bgEffect === "snow") {
+    const built = buildSnow(layer);
+    const flakes = built.flakes, santa = built.santa;
+    const t0 = performance.now();
+    const stepSnow = now => {
+      const W = layer.clientWidth, H = layer.clientHeight;
+      if (W > 0 && H > 0) {
+        const ts = now / 1000;
+        for (const L of flakes) {
+          const p = ((now / L.dur) + L.phase) % 1;
+          const y = -30 + p * (H + 60) + Math.sin(ts * L.wb + L.ph2) * L.bob;
+          const x = L.x0 * W + Math.sin(ts * L.w1 + L.ph1) * L.a1 + Math.sin(ts * L.w2 + L.ph2) * L.a2;
+          const r = L.kind === "crystal" ? Math.sin(ts * L.wr + L.ph1) * L.rotAmp : 0;
+          L.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) rotate(" + r.toFixed(1) + "deg)";
+        }
+        const lt = (now - t0 + 33000) % 40000;
+        if (lt < 7000) {
+          const p = lt / 7000;
+          const sx = -225 + p * (W + 245);
+          const sy = 6 - Math.sin(p * Math.PI) * 6 + Math.sin(ts * 2.1) * 3;
+          const sr = Math.sin(ts * 2.1 + 0.5) * 2;
+          santa.style.display = "block";
+          santa.style.transform = "translate(" + sx.toFixed(1) + "px," + sy.toFixed(1) + "px) rotate(" + sr.toFixed(2) + "deg)";
+        } else {
+          santa.style.display = "none";
+        }
+      }
+      leafRaf = requestAnimationFrame(stepSnow);
+    };
+    leafRaf = requestAnimationFrame(stepSnow);
+    return;
+  }
   const leaves = buildLeaves(layer);
   const step = now => {
     const W = layer.clientWidth, H = layer.clientHeight;
@@ -987,7 +1105,8 @@ function stopLeaves() {
   const layer = $("#leafLayer"); if (layer) layer.innerHTML = "";
 }
 function paintEffectBtns() {
-  const m = $("#effectMomijiBtn"), n = $("#effectNoneBtn");
+  const s = $("#effectSnowBtn"), m = $("#effectMomijiBtn"), n = $("#effectNoneBtn");
+  if (s) s.classList.toggle("primary", bgEffect === "snow");
   if (m) m.classList.toggle("primary", bgEffect === "momiji");
   if (n) n.classList.toggle("primary", bgEffect === "none");
 }
@@ -996,8 +1115,9 @@ function setBgEffect(v) {
   try { localStorage.setItem(LS_EFFECT, v); } catch (e) {}
   paintEffectBtns();
   startLeaves();
-  showToast(v === "momiji" ? "背景：紅葉" : "背景：なし");
+  showToast(v === "momiji" ? "背景：紅葉" : v === "snow" ? "背景：クリスマス" : "背景：なし");
 }
+$("#effectSnowBtn").addEventListener("click", () => setBgEffect("snow"));
 $("#effectMomijiBtn").addEventListener("click", () => setBgEffect("momiji"));
 $("#effectNoneBtn").addEventListener("click", () => setBgEffect("none"));
 
